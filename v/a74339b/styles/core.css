@@ -86,6 +86,12 @@
       #bg {
         position: fixed;
         inset: 0;
+        /* Solid dark under the shader canvas (never visible: the canvas covers it, and
+           the body behind is the same colour). iOS Safari tints its bars from the
+           background colour of a fixed element at the viewport edges; without one it
+           sampled the page pixels at transition starts, so on Yard -> Hero the bars
+           jumped dark -> Yard grey -> dark. This pins them to the Hero dark. */
+        background-color: var(--c-shader-darkest);
       }
       /* ---- deck / module shell ---- */
       .deck {
