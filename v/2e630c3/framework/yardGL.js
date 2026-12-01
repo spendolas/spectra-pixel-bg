@@ -655,6 +655,11 @@ export function initYardGL() {
     disposeScene();
     if (postMesh) postMesh.geometry.dispose();
     if (postMaterial) postMaterial.dispose();
+    if (warmMat) {
+      warmMat.map.dispose();
+      warmMat.dispose();
+      warmMat = null;
+    }
     if (rt) rt.dispose();
     if (renderer) {
       try {
@@ -748,6 +753,52 @@ export function initYardGL() {
       return true;
     } catch (_) {
       teardownGL();
+      return false;
+    }
+  };
+
+  // Program warm-up. Linking the wall's shader programs on the first rendered
+  // frame of a Yard entry blocked the main thread (and the GPU process) for
+  // ~50-220 ms right inside the outgoing module's 311 ms exit, so the Hero title
+  // got no rendered frames of its rise and just vanished. prewarm() runs once,
+  // while the page is idle: it sets up the persistent GL and draws one throw-away
+  // plane with the SAME material parameters as a logo plane (into `rt`, as
+  // renderFrame does), then the lens post pass, so both programs are linked
+  // ahead of time. `warmMat` is never disposed (only with the renderer, in
+  // teardownGL): three.js frees a program when its last material is disposed,
+  // and unmount() disposes every plane's material, so without this keep-alive
+  // the logo program would be relinked on every Yard entry. Same guards as
+  // mount() (reduced motion / no THREE / no WebGL → no-op). Returns true when warm.
+  let warmMat = null;
+  const prewarm = () => {
+    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    if (typeof window === "undefined" || !window.THREE) return false;
+    if (warmMat && renderer && !contextLost) return true;
+    if (!setupGL()) return false;
+    const THREE = window.THREE;
+    try {
+      syncSize();
+      warmMat = new THREE.MeshBasicMaterial({
+        map: new THREE.DataTexture(new Uint8Array(4), 1, 1),
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      warmMat.map.encoding = THREE.sRGBEncoding; // = texFor()'s logo textures (part of the program key)
+      warmMat.map.needsUpdate = true;
+      const warmScene = new THREE.Scene();
+      const warmMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), warmMat);
+      warmScene.add(warmMesh);
+      renderer.setRenderTarget(rt);
+      renderer.render(warmScene, camera);
+      renderer.setRenderTarget(null);
+      // Mounted (e.g. /lab/ boots into Yard): the lens program is already linked,
+      // and drawing to the on-screen canvas here would flash the warm-up frame.
+      if (!active) renderer.render(postScene, postCamera);
+      warmMesh.geometry.dispose();
+      needsRender = true; // the next real frame repaints over the warm-up draw
+      return true;
+    } catch (_) {
       return false;
     }
   };
@@ -1097,6 +1148,7 @@ export function initYardGL() {
   }
 
   const api = {
+    prewarm,
     mount,
     unmount,
     build,

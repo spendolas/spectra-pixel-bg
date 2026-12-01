@@ -72,6 +72,16 @@
         width: 100%;
         height: 100%;
         margin: 0;
+        /* The deck owns every swipe (deck.js). Without this, iOS Safari starts its own
+           pan on the first few px of a swipe-down (deck.js lets them through so taps
+           still click), which expands the collapsed toolbars (white, then tinted) and
+           rubber-bands the page: the Yard -> Hero "flash". Pinch-zoom stays allowed;
+           taps and links are unaffected. */
+        touch-action: pinch-zoom;
+        overscroll-behavior: none;
+      }
+      html {
+        background-color: var(--c-shader-darkest); /* any overscroll / toolbar area stays dark */
       }
 
       body {

@@ -300,6 +300,12 @@ export function createDeck({ registry, shader, root }) {
       : null;
     ctx.persist = ui.persist;
     pairs.forEach((p) => {
+      // The incoming copy stays hidden until the swap below (finally). It sits in the
+      // section on top, and since the previous swap left it at opacity 1 it used to
+      // cover the outgoing copy's colour tween from the second transition on (the
+      // recolour only showed on the very first Hero -> Yard).
+      cancelStaleAnimations(p.inn); // a leftover fill:"both" enter/exit would override the inline 0
+      p.inn.style.opacity = "0";
       p.colorAnim = p.out.animate(
         [
           { color: getComputedStyle(p.out).color },
@@ -565,7 +571,16 @@ export function createDeck({ registry, shader, root }) {
     ui.trans = transOf(bootCtx.leads);
     // Defer one frame so the section is rendered before its entrance animates.
     requestAnimationFrame(() => {
-      if (m0.enter) m0.enter("down", bootCtx);
+      const done = m0.enter ? m0.enter("down", bootCtx) : null;
+      // Once the boot entrance has settled, let modules do their one-off heavy
+      // setup (Yard: link its WebGL programs) on an idle slice, not inside the
+      // first transition where it would freeze the outgoing module's exit.
+      Promise.resolve(done).catch(() => {}).then(() => {
+        const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1));
+        registry.forEach((m) => {
+          if (typeof m.prewarm === "function") idle(() => { try { m.prewarm(); } catch (_) {} }, { timeout: 1000 });
+        });
+      });
     });
 
     window.addEventListener("wheel", onWheel, { passive: false });

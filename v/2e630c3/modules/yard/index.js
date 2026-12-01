@@ -150,6 +150,13 @@ export function createYard() {
     scheme: "light",
     shader: { paused: false, treatment },
 
+    // Link the WebGL wall's shader programs ahead of the first visit (deck calls
+    // this once the boot entrance has settled), so the link cost never lands
+    // inside the outgoing module's exit.
+    prewarm() {
+      gl.prewarm();
+    },
+
     mount(root) {
       section = root;
 

@@ -3,6 +3,8 @@
 
 import { ui } from "./bus.js";
 import { TIMINGS } from "./timings.js";
+import { mqMobile } from "./breakpoints.js";
+import { IS_DEV_HOST } from "./devHost.js";
 
 export const SNAP = "cubic-bezier(0.16, 1, 0.5, 1)";
 
@@ -78,27 +80,69 @@ const animateInSet = (els, { dir, dur, stagger, startDelay = 0, rise = true, reo
   });
 };
 
+// Exit scale for a text line on mobile: its line-height over the desktop reference.
+const lineScale = (el) => {
+  const lh = parseFloat(getComputedStyle(el).lineHeight);
+  const ref = TIMINGS.exitRiseRefLh;
+  return lh > 0 && ref > 0 ? Math.min(1, lh / ref) : 1;
+};
+
+// Mobile exit curve. Dev hosts only: ?exitEaseM=snap|a|b|c (or a raw cubic-bezier)
+// overrides TIMINGS.exitEaseM, so candidates can be compared on a phone.
+const EXIT_EASE_PRESETS = {
+  snap: SNAP,
+  a: "cubic-bezier(0.25, 0, 0.1, 1)",
+  b: "cubic-bezier(0.3, 0.3, 0.1, 1)",
+  c: "cubic-bezier(0.2, 0.45, 0.15, 1)",
+};
+const exitEaseM = () => {
+  if (IS_DEV_HOST && typeof location !== "undefined") {
+    const q = new URLSearchParams(location.search).get("exitEaseM");
+    if (q) return EXIT_EASE_PRESETS[q.toLowerCase()] || q;
+  }
+  return TIMINGS.exitEaseM || SNAP;
+};
+
 // Animate a set OUT: fade + optional shift away, staggered.
-const animateOutSet = (els, { dir, dur, stagger, startDelay = 0, rise = true }) => {
+const animateOutSet = (els, { dir, dur, stagger, startDelay = 0, rise = true, reorder = false }) => {
   const reduce = reduceMotion();
   const sign = dir === "up" ? 1 : -1; // leaves opposite to how the next enters
-  return els.filter(Boolean).map((el, i) => {
-    const delay = startDelay + i * (reduce ? 0 : stagger);
+  const list = els.filter(Boolean);
+  const n = list.length;
+  return list.map((el, i) => {
+    // Cascade exits follow the scroll direction (top→bottom on "down", bottom→top on "up").
+    const order = reorder && dir === "up" ? n - 1 - i : i;
+    const delay = startDelay + order * (reduce ? 0 : stagger);
+    // Mobile: the 80 px rise / 12 px blur were tuned on the desktop title (line-height
+    // TIMINGS.exitRiseRefLh); scale them by the line's own line-height so the exit
+    // travels the same 1 line and blurs the same fraction of the type as desktop.
+    const mobileLine = !reduce && rise && mqMobile().matches;
+    const k = mobileLine ? lineScale(el) : 1;
+    // Mobile text lines: TIMINGS.exitEaseM (a softer start than SNAP) drives the
+    // move, fade and blur together; everything else keeps SNAP.
+    const ease = mobileLine ? exitEaseM() : SNAP;
     const to =
       reduce || !rise
         ? { opacity: 0, filter: reduce ? "blur(0)" : `blur(${T.blur}px)` }
         : {
             opacity: 0,
-            transform: `translateY(${sign * T.rise}px)`,
-            filter: `blur(${T.blur}px)`,
+            transform: `translateY(${sign * T.rise * k}px)`,
+            filter: `blur(${T.blur * k}px)`,
           };
     if (!isRendered(el)) {
       Object.assign(el.style, to);
       return null;
     }
+    // TIMINGS.exitFadeLag > 0 (text lines only): fade + blur start that long after the
+    // shift and end with it. 0 (default) = the original single SNAP animation.
+    const lag = reduce || !rise ? 0 : Math.min(TIMINGS.exitFadeLag || 0, Math.max(0, dur - 60));
+    if (lag > 0) {
+      el.animate([{ transform: "translateY(0)" }, { transform: to.transform }], { duration: dur, delay, easing: SNAP, fill: "both" });
+      return el.animate([{ opacity: 1, filter: "blur(0)" }, { opacity: 0, filter: to.filter }], { duration: dur - lag, delay: delay + lag, easing: SNAP, fill: "both" });
+    }
     return el.animate(
       [{ opacity: 1, transform: "translateY(0)", filter: "blur(0)" }, to],
-      { duration: reduce ? TIMINGS.reduceMotionDur : dur, delay, easing: SNAP, fill: "both" }
+      { duration: reduce ? TIMINGS.reduceMotionDur : dur, delay, easing: ease, fill: "both" }
     );
   });
 };
@@ -118,13 +162,20 @@ export const enterModule = (primary = [], anchors = [], dir = "down", opts = {})
   return Promise.all([...a, ...b].map(finished));
 };
 
-// Public: exit a module — everything fades/shifts out quickly together, with NO
-// stagger (lines/anchors leave simultaneously) for a simpler, snappier exit.
+// Public: exit a module. Default: everything fades/shifts out quickly together
+// (anchorDur, NO stagger) — Yard's title/anchors use this. opts.cascade = the
+// Yard-logo cascade rhythm (per-item cascadeOutDur, cascadeOutStagger between
+// items in scroll order; anchors follow the primary set) so a text-only module
+// (Hero) leaves the way Yard's wall does instead of in 2-3 frames.
 // opts.leads / opts.persist = the deck's ctx (fallback ui.trans / ui.persist).
 export const exitModule = (primary = [], anchors = [], dir = "down", opts = {}) => {
   const lead = leadsOf(opts).textOut || 0; // per-transition exit offset
-  const a = animateOutSet(primary, { dir, dur: T.anchorDur, stagger: 0, startDelay: lead, rise: true });
-  const b = animateOutSet(notPersistent(anchors, persistOf(opts)), { dir, dur: T.anchorDur, stagger: 0, startDelay: lead, rise: false });
+  const casc = !!opts.cascade;
+  const dur = casc ? TIMINGS.cascadeOutDur : T.anchorDur;
+  const stagger = casc ? TIMINGS.cascadeOutStagger : 0;
+  const aStart = casc ? lead + primary.filter(Boolean).length * stagger : lead;
+  const a = animateOutSet(primary, { dir, dur, stagger, startDelay: lead, rise: true, reorder: casc });
+  const b = animateOutSet(notPersistent(anchors, persistOf(opts)), { dir, dur, stagger, startDelay: aStart, rise: false });
   return Promise.all([...a, ...b].map(finished));
 };
 

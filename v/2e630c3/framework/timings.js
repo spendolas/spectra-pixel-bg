@@ -26,7 +26,7 @@ export const TRANSITIONS = {
                   shader:{ dissolve:0, balance:0, reverse:false, timer:false } },
   "@boot":      { textIn:0, anchorIn:0 },
   "hero>yard":  { textIn:367, anchorIn:0, cascadeIn:320, wash:0, brand:0, textOut:0, hairline:650 },
-  "yard>hero":  { textIn:556, anchorIn:0, textOut:0, cascadeOut:128, brand:0, hairline:243, mobile:{ textOut:0 } },
+  "yard>hero":  { textIn:556, anchorIn:0, textOut:0, cascadeOut:128, brand:513, hairline:243, unwash:60, mobile:{ textOut:0 } },
   "yard>video": { textOut:575, cascadeOut:0, hairline:330, mobile:{ textOut:140 },
                   shader:{ dissolve:470, balance:300, reverse:false, timer:true } },
   "video>yard": { textIn:1160, anchorIn:0, cascadeIn:755, hairline:960,
@@ -55,6 +55,7 @@ export const LEGACY_KEYS = {
   yhBrand: [["yard>hero", "brand"]],
   yhHairline: [["yard>hero", "hairline"]],
   yhTextOutM: [["yard>hero", "mobile.textOut"]],
+  yhUnwash: [["yard>hero", "unwash"]], // row override of unwashDelayMs (default "*" 382); dark palette returns this soon after Yard->Hero starts
   // yard→video
   yvTextOut: [["yard>video", "textOut"]],
   yvCascadeOut: [["yard>video", "cascadeOut"]],
@@ -102,7 +103,7 @@ export const TIMINGS = {
   // independently. deck routes these into ui.trans; anim/yard/deck read them.
   // Defaults preserve current timing (cascade-in leads by 320, everything 0).
   hyTextIn: SHIM, hyAnchorIn: SHIM, hyCascadeIn: SHIM, hyWash: SHIM, hyBrand: SHIM, hyTextOut: SHIM, hyHairline: SHIM, // hero→yard
-  yhTextIn: SHIM, yhAnchorIn: SHIM, yhTextOut: SHIM, yhCascadeOut: SHIM, yhBrand: SHIM, yhHairline: SHIM, // yard→hero
+  yhTextIn: SHIM, yhAnchorIn: SHIM, yhTextOut: SHIM, yhCascadeOut: SHIM, yhBrand: SHIM, yhHairline: SHIM, yhUnwash: SHIM, // yard→hero
   yvTextOut: SHIM, yvCascadeOut: SHIM, yvHairline: SHIM, // yard→video
   vyTextIn: SHIM, vyAnchorIn: SHIM, vyCascadeIn: SHIM, vyHairline: SHIM, // video→yard (palette already washed on return; no wash/brand)
   hrTextIn: SHIM, hrAnchorIn: SHIM, // hero reveal (first load)
@@ -135,6 +136,9 @@ export const TIMINGS = {
   cascadeInStagger: 69, // ms between logos entering
   cascadeOutStagger: 42, // ms between logos leaving (tighter)
   cascadeOutDur: 311, // per-logo exit duration (entry uses primaryDur)
+  exitRiseRefLh: 80, // px: desktop title line-height the exit rise (80) / blur (12) were tuned at; mobile exits scale by lineHeight / this
+  exitEaseM: "cubic-bezier(0.25, 0, 0.1, 1)", // mobile (<=768) text-line exit curve: gentle start, then SNAP-like settle (owner pick "A"; desktop stays SNAP)
+  exitFadeLag: 0, // exiting text lines: fade + blur start this long after the shift (same end); 0 = original single animation
   rollInterval: 3200, // base cadence between single-slot logo swaps
   rollJitter: 0.4, // ± fraction of the interval, so the wall never pulses in lockstep
   resizeDebounceMs: 150, // resize re-split / reconcile debounce (Hero + Yard)

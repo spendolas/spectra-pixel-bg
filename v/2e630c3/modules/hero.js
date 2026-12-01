@@ -114,7 +114,7 @@ export function createHero() {
     exit(direction, ctx) {
       fadeContentOut(content, ctxOpts(ctx)); // if idle-dimmed, fade from current opacity (no jump-to-opaque)
       const lines = title ? Array.from(title.querySelectorAll(".line-inner")) : [];
-      const p = exitModule(lines, anchorInners(), direction, ctxOpts(ctx));
+      const p = exitModule(lines, anchorInners(), direction, { cascade: true, ...ctxOpts(ctx) });
       weight.unbind();
       unbindIdle();
       active = false;
