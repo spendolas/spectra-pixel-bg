@@ -615,7 +615,7 @@ export function createSombraEngine({ target, sceneId, scenes = [], presetMap = n
         if (!destroyed) teardownAll();
         return false;
       }
-      boot.reveal(true); // engine-owned boot fade (CONTRACT §9 step 5)
+      boot.reveal(!TIMINGS.bootDissolve); // engine-owned boot fade (CONTRACT §9 step 5); with bootDissolve the surface shows at once and the director's per-colour dissolve reveals the field
       engine.resolvedCaps = boot.caps;
       return true;
     });

@@ -24,6 +24,7 @@
 export const TRANSITIONS = {
   "*":          { textIn:0, anchorIn:0, textOut:0, cascadeIn:350, cascadeOut:0, hairline:0, wash:0, brand:0, unwash:382,
                   shader:{ dissolve:0, balance:0, reverse:false, timer:false } },
+  // @boot leads are 0 on purpose: the Hero entrance starts at fonts-ready and never waits on the shader dissolve (tune here to delay it).
   "@boot":      { textIn:0, anchorIn:0 },
   "hero>yard":  { textIn:367, anchorIn:0, cascadeIn:320, wash:0, brand:0, textOut:0, hairline:650 },
   "yard>hero":  { textIn:556, anchorIn:0, textOut:0, cascadeOut:128, brand:513, hairline:243, unwash:60, mobile:{ textOut:0 } },
@@ -115,7 +116,10 @@ export const TIMINGS = {
   washMs: 700, // field COLOUR-WASH tween duration (split out of moduleDur so the
   //             field re-colour is tunable independently of brand recolour / poster fade)
   hairlineFadeMs: 275, // Yard diagonal accent-lines (hairlines) fade duration
-  canvasFadeMs: 800, // shader canvas first fade-in at boot
+  canvasFadeMs: 800, // shader canvas first fade-in at boot (spectra/css fallback only while bootDissolve is on)
+  bootDissolveSpread: 1100, // boot dissolve ONLY: spread between first and last stop's start (Video uses dissolveSpread 500)
+  bootDissolveStop: 700, // boot dissolve ONLY: each stop's ramp duration (Video uses dissolveStop 500); wave lasts spread + stop = 1800 ms
+  bootDissolve: true, // EXPERIMENT: reveal the shader at page load with the Video-style per-colour dissolve (dissolveField, reversed, moduleDur) instead of the canvas fade
 
   // ── Deck: gesture / nav ────────────────────────────────────────────
   nextFrameFallback: 120, // rAF-paused fallback so a transition still progresses

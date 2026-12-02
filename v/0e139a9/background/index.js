@@ -10,6 +10,7 @@ import { createCssEngine } from "./engines/css.js";
 import { createMockEngine } from "./engines/mock.js";
 import { createDirector, writeTokens } from "./director.js";
 import { bindRerollKeys } from "./keys.js";
+import { TIMINGS } from "../framework/timings.js";
 
 // CSS fallback engine, or null if even that cannot be built (then the director
 // runs engine-less: every call is a no-op and the site still boots).
@@ -168,7 +169,21 @@ export function initShader(target = "#bg") {
   }
   const director = createDirector({ initialOpts, chosenPreset, chosenPalette, effect, engine, caps });
 
-  fadeInCanvas(0, engine && engine.id === "spectra" ? (ok) => engine._settle(ok) : null);
+  // EXPERIMENT (bootDissolve): the field starts fully dissolved (every stop alpha 0, so
+  // only the base colour shows) and, once the engine has drawn its first frame, is
+  // revealed exactly like Video -> Yard: dissolveField(1, moduleDur, reverse = true).
+  // Sombra only: spectra/css keep their own canvas fade.
+  const bootDissolve = !!(TIMINGS.bootDissolve && engine && engine.id === "sombra" && engine.caps.perStopAlpha);
+  if (bootDissolve) {
+    director.dissolveField(0, 0);
+    Promise.resolve(engine.ready).then((ok) => {
+      if (ok) director.dissolveField(1, TIMINGS.moduleDur, true, { spread: TIMINGS.bootDissolveSpread, stop: TIMINGS.bootDissolveStop });
+    });
+  }
+
+  // bootDissolve REPLACES the canvas opacity fade (the canvas is simply visible; the
+  // per-colour dissolve is the only reveal). Spectra/css keep the fade.
+  if (!bootDissolve) fadeInCanvas(0, engine && engine.id === "spectra" ? (ok) => engine._settle(ok) : null);
   // Any non-css engine that never draws (unsupported / no WebGL / no surface:
   // `ready` resolves false — or, against the contract, rejects) or that LOSES its
   // GL context later ("contextlost", T3.9a) falls back: a Sombra engine to spectra

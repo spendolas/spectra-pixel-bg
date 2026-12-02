@@ -309,7 +309,7 @@ export function createDirector({ initialOpts, chosenPreset, chosenPalette, effec
     // (Video→Yard) plays the dissolve as a true time-reverse of the outbound one
     // (stops come back in the opposite order they left).
     // Returns a promise resolved when this dissolve completes or is superseded.
-    dissolveField(to, ms = 0, reverse = false) {
+    dissolveField(to, ms = 0, reverse = false, opts = null) {
       if (!engine || !engine.writable) {
         this.setOpacity(to, ms); // no shader → whole-field canvas fallback
         return settled();
@@ -318,7 +318,7 @@ export function createDirector({ initialOpts, chosenPreset, chosenPalette, effec
       // over the dissolve's full span (spread + stop) instead. Instant when !ms.
       if (!engine.caps.perStopAlpha) {
         for (let i = 0; i < fieldOpacity.length; i++) fieldOpacity[i] = to;
-        this.setOpacity(to, ms ? (reduceMotion() ? TIMINGS.reduceMotionDur : TIMINGS.dissolveSpread + TIMINGS.dissolveStop) : 0);
+        this.setOpacity(to, ms ? (reduceMotion() ? TIMINGS.reduceMotionDur : (opts && opts.spread != null ? opts.spread : TIMINGS.dissolveSpread) + (opts && opts.stop != null ? opts.stop : TIMINGS.dissolveStop)) : 0);
         return settled();
       }
       if (dissolveTween) {
@@ -356,8 +356,9 @@ export function createDirector({ initialOpts, chosenPreset, chosenPalette, effec
         return dissolveTween.done;
       }
       const start = performance.now();
-      const DISSOLVE_STOP_MS = TIMINGS.dissolveStop; // read live per run
-      const DISSOLVE_SPREAD_MS = TIMINGS.dissolveSpread;
+      // opts (boot only): { spread, stop } override the shared values for this run; the deck passes none.
+      const DISSOLVE_STOP_MS = opts && opts.stop != null ? opts.stop : TIMINGS.dissolveStop; // read live per run
+      const DISSOLVE_SPREAD_MS = opts && opts.spread != null ? opts.spread : TIMINGS.dissolveSpread;
       const total = DISSOLVE_SPREAD_MS + DISSOLVE_STOP_MS;
       const step = (now) => {
         const elapsed = now - start;
