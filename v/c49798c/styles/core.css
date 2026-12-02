@@ -45,6 +45,7 @@
 
         /* Raw color tokens — mirror figma variable names */
         --c-white: #f5f7fa; /* figma: spendolas-white (dynamic at runtime) */
+        --c-base: #000; /* first-paint base; JS (writeTokens) eases it to the picked palette's darkest stop */
         --c-shader-darkest: #160709; /* figma: spendolas-shader-darkest */
 
         /* Semantic tokens — default = dark scheme (Hero, Video) */
@@ -81,7 +82,7 @@
         overscroll-behavior: none;
       }
       html {
-        background-color: var(--c-shader-darkest); /* any overscroll / toolbar area stays dark */
+        background-color: var(--c-base); /* any overscroll / toolbar area stays dark */
       }
 
       body {
@@ -101,7 +102,7 @@
            background colour of a fixed element at the viewport edges; without one it
            sampled the page pixels at transition starts, so on Yard -> Hero the bars
            jumped dark -> Yard grey -> dark. This pins them to the Hero dark. */
-        background-color: var(--c-shader-darkest);
+        background-color: var(--c-base);
       }
       /* ---- deck / module shell ---- */
       .deck {

@@ -33,8 +33,42 @@ const smooth = (t) => t * t * (3 - 2 * t);
 // by rank). Read LIVE from TIMINGS inside dissolveField so the timeline panel can
 // retune without a reload. Total run = spread + stop.
 
+// Base colour (--c-base: html + #bg + the Safari bar tint). First paint is pure black,
+// before any palette exists; the first writeTokens eases it to the palette's darkest
+// stop (BASE_SHIFT_MS). Later calls (per-frame palette tweens) track it directly.
+const BASE_SHIFT_MS = 500;
+let baseCur = "#000000";
+let baseRaf = 0;
+const applyBase = (hex) => {
+  baseCur = hex;
+  document.documentElement.style.setProperty("--c-base", hex);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", hex);
+};
+let baseShifted = false;
+const setBase = (hex) => {
+  if (baseRaf) {
+    cancelAnimationFrame(baseRaf);
+    baseRaf = 0;
+  }
+  if (baseShifted || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    baseShifted = true;
+    return applyBase(hex);
+  }
+  baseShifted = true;
+  const from = baseCur;
+  const t0 = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / BASE_SHIFT_MS);
+    applyBase(lerpHex(from, hex, smooth(t)));
+    baseRaf = t < 1 ? requestAnimationFrame(step) : 0;
+  };
+  baseRaf = requestAnimationFrame(step);
+};
+
 export const writeTokens = (colors) => {
   const root = document.documentElement.style;
+  setBase(darkestHex(colors));
   root.setProperty("--color-surface", darkestHex(colors));
   root.setProperty("--c-white", tintedWhite(colors));
 };
